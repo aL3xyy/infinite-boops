@@ -2,6 +2,8 @@
 
 A cute pixel-art arcade game about two cats who are ridiculously in love: a little black cat and a fluffy white cat. You pick their names.
 
+![Infinite Boops screenshot](screenshot.png)
+
 **To play:** open `index.html` in any browser. It's one file with nothing to install.
 
 ## How to play

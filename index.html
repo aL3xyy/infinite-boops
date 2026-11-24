@@ -1,0 +1,751 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>html,body{margin:0}[hidden]{display:none!important}</style>
+<title>Infinite Boops</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
+<style>
+/* Layout: one arcade cabinet column: marquee title, score strip, pixel screen, love meter, controls. One pastel arcade look on purpose, in either host theme. */
+:root{
+  --bg:#f3e7fb; --ink:#3b2456; --pink:#ff5c9a; --pink-deep:#d63a7a; --lav:#cbb8f2;
+  --panel:#fff5fb; --muted:#7d6499; --empty:#ead9f7;
+  --display:'Press Start 2P', ui-monospace, 'Courier New', monospace;
+  --body:'VT323', ui-monospace, 'Courier New', monospace;
+  color-scheme: light;
+}
+html,body{background:var(--bg)}
+body{
+  color:var(--ink); font-family:var(--body); font-size:20px; line-height:1.2;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));
+  padding-right:max(16px, env(safe-area-inset-right, 0px));
+  padding-block:20px 32px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' shape-rendering='crispEdges'%3E%3Cpath fill='%23ebd8f8' d='M4 4h2v1h1V4h2v1h1v2H9v1H8v1H7v1H6V9H5V8H4V7H3V5h1z'/%3E%3Cpath fill='%23f7d6ea' d='M28 28h2v1h1v-1h2v1h1v2h-1v1h-1v1h-1v1h-1v1h-1v-1h-1v-1h-1v-1h-1v-1h-1v-2h1z'/%3E%3C/svg%3E");
+}
+.cab{max-width:760px;margin-inline:auto;display:flex;flex-direction:column;gap:16px}
+.marquee{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+h1{
+  margin:0;font-family:var(--display);font-weight:400;font-size:clamp(20px,5.4vw,40px);
+  letter-spacing:.04em;color:var(--panel);text-wrap:balance;
+  text-shadow:3px 0 0 var(--ink),-3px 0 0 var(--ink),0 3px 0 var(--ink),0 -3px 0 var(--ink),
+    3px 3px 0 var(--ink),-3px -3px 0 var(--ink),3px -3px 0 var(--ink),-3px 3px 0 var(--ink),6px 6px 0 var(--pink);
+}
+.couple{font-family:var(--display);font-size:clamp(10px,2.4vw,14px);display:flex;gap:12px;align-items:center;letter-spacing:.08em}
+.couple .h{color:var(--pink);animation:beat 1s steps(2) infinite}
+@keyframes beat{50%{transform:scale(1.35)}}
+.hud{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:end;font-family:var(--display);font-size:clamp(8px,2.1vw,12px);letter-spacing:.06em}
+.score{display:flex;flex-direction:column;gap:6px}
+.score b{font-weight:400;font-size:1.6em;font-variant-numeric:tabular-nums;color:var(--pink-deep)}
+.score.mid{text-align:center}
+.score.right{text-align:right}
+.screen{position:relative;border:4px solid var(--ink);background:var(--lav);box-shadow:6px 6px 0 var(--pink)}
+canvas{
+  display:block;width:100%;height:auto;image-rendering:crisp-edges;image-rendering:pixelated;
+  touch-action:none;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+}
+.bubbles{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.bubble{
+  position:absolute;transform:translate(-50%,-100%);max-width:46%;width:max-content;text-align:center;
+  background:var(--panel);color:var(--ink);border:2px solid var(--ink);padding:2px 8px 4px;
+  font-family:var(--body);font-size:clamp(15px,3.4vw,24px);line-height:1;
+  box-shadow:3px 3px 0 rgba(59,36,86,.25);
+  animation:pop var(--life,1.4s) linear forwards;
+}
+.bubble::after{content:"";position:absolute;left:calc(50% - 5px);bottom:-8px;width:10px;height:7px;background:var(--ink);clip-path:polygon(0 0,100% 0,50% 100%)}
+@keyframes pop{
+  0%{transform:translate(-50%,-100%) scale(.6)}
+  8%{transform:translate(-50%,-100%) scale(1.12)}
+  14%{transform:translate(-50%,-100%) scale(1)}
+  80%{opacity:1}
+  100%{opacity:0;transform:translate(-50%,-125%)}
+}
+.banner{
+  position:absolute;left:50%;top:5%;transform:translateX(-50%);
+  font-family:var(--display);font-size:clamp(8px,2.2vw,14px);white-space:nowrap;
+  background:var(--pink);color:var(--panel);padding:8px 12px;border:3px solid var(--ink);
+  animation:blink .6s steps(2) infinite;
+}
+@keyframes blink{50%{background:var(--ink);color:var(--pink)}}
+.meter{display:flex;align-items:center;gap:12px;font-family:var(--display);font-size:clamp(8px,2.1vw,12px);letter-spacing:.06em}
+.cells{display:flex;gap:4px;flex:1;min-width:0}
+.cell{flex:1;max-width:36px;aspect-ratio:9/8}
+.cell svg{display:block;width:100%;height:100%}
+.cell .o{fill:var(--ink)}
+.cell .f{fill:var(--empty)}
+.cell.on .f{fill:var(--pink)}
+.meter.full .cell.on .f{animation:flash .4s steps(2) infinite}
+@keyframes flash{50%{fill:var(--panel)}}
+#lp{min-width:4ch;text-align:right;font-variant-numeric:tabular-nums}
+.bar{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+.hint{margin:0;color:var(--muted);font-size:clamp(17px,3.6vw,22px);max-width:48ch;min-width:0}
+.btns{display:flex;gap:10px}
+button{
+  font-family:var(--display);font-size:10px;letter-spacing:.06em;padding:10px 12px;
+  background:var(--panel);color:var(--ink);border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);cursor:pointer;
+}
+button:active{transform:translate(3px,3px);box-shadow:none}
+button[aria-pressed="false"]{color:var(--muted);background:var(--empty);text-decoration:line-through}
+button:focus-visible,canvas:focus-visible{outline:3px dashed var(--pink);outline-offset:3px}
+.stats{display:flex;gap:20px;flex-wrap:wrap;justify-content:center;font-family:var(--display);font-size:clamp(8px,2vw,11px);color:var(--muted);letter-spacing:.06em}
+.stats b{color:var(--ink);font-weight:400;font-variant-numeric:tabular-nums}
+.btns{flex-wrap:wrap}
+.names{display:flex;flex-direction:column;gap:12px;background:var(--panel);border:4px solid var(--ink);box-shadow:6px 6px 0 var(--lav);padding:14px max(14px,3vw)}
+.names[hidden]{display:none}
+.names-title{margin:0;font-family:var(--display);font-size:12px;letter-spacing:.06em}
+.names-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.names label{display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:20px;min-width:0}
+.names input{font-family:var(--display);font-size:14px;text-transform:uppercase;color:var(--ink);background:var(--bg);border:3px solid var(--ink);padding:10px;min-width:0}
+.names input:focus-visible{outline:3px dashed var(--pink);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){
+  .banner,.couple .h,.meter.full .cell.on .f{animation:none}
+}
+</style>
+</head>
+<body>
+
+<main class="cab">
+  <header class="marquee">
+    <h1>INFINITE BOOPS</h1>
+    <div class="couple"><span class="name-dark">PIP</span><span class="h">♥</span><span class="name-fluff">MOCHI</span></div>
+  </header>
+
+  <form class="names" id="names" hidden>
+    <p class="names-title">NAME YOUR CATS</p>
+    <div class="names-row">
+      <label for="nm-dark">Black cat<input id="nm-dark" maxlength="12" autocomplete="off" spellcheck="false"></label>
+      <label for="nm-fluff">White cat<input id="nm-fluff" maxlength="12" autocomplete="off" spellcheck="false"></label>
+    </div>
+    <div class="btns"><button type="submit">SAVE NAMES</button><button type="button" id="nm-cancel">CANCEL</button></div>
+  </form>
+
+  <div class="hud">
+    <div class="score"><span class="name-dark">PIP</span><b id="nb">000</b></div>
+    <div class="score mid"><span>BOOPS</span><b id="tb">0000</b></div>
+    <div class="score right"><span class="name-fluff">MOCHI</span><b id="bb">000</b></div>
+  </div>
+
+  <div class="screen">
+    <canvas id="scene" width="160" height="100" tabindex="0" aria-label="A little black cat and a fluffy white cat sitting together on a cushion. Tap their noses to boop them."></canvas>
+    <div class="bubbles" id="bubbles"></div>
+    <div class="banner" id="banner" hidden>MAX AFFECTION ♥ CUDDLE TIME</div>
+  </div>
+
+  <div class="meter" id="meter" role="img" aria-label="Love meter 0%">
+    <span>LOVE</span><div class="cells" id="cells"></div><span id="lp">0%</span>
+  </div>
+
+  <div class="bar">
+    <p class="hint">Tap a nose to boop it. Boop both noses at once for a kiss. Too many boops and they get dizzy, then grumpy. Keys: A and L, Space for both. Sound starts on your first boop.</p>
+    <div class="btns">
+      <button id="rename" type="button">RENAME</button>
+      <button id="mus" aria-pressed="true">♪ MUSIC</button>
+      <button id="sfxb" aria-pressed="true">SFX</button>
+    </div>
+  </div>
+
+  <div class="stats"><span>CUDDLES <b id="cud">0</b></span><span>ALL-TIME BOOPS <b id="all">0</b></span></div>
+</main>
+
+<script>
+(() => {
+const W = 160, H = 100, GROUND = 84, MID = 80, WALL = 76;
+const cv = document.getElementById('scene');
+const ctx = cv.getContext('2d');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const $ = id => document.getElementById(id);
+let T = 0;
+
+/* ---------- pixel primitives ---------- */
+function rect(x, y, w, h, c, g = ctx) { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); }
+function px(x, y, c) { ctx.fillStyle = c; ctx.fillRect(x, y, 1, 1); }
+function ell(cx, cy, rx, ry, c, g = ctx) {
+  g.fillStyle = c; cx = Math.round(cx); cy = Math.round(cy);
+  for (let y = -ry; y <= ry; y++) {
+    const w = Math.floor(rx * Math.sqrt(Math.max(0, 1 - (y * y) / ((ry + .5) * (ry + .5)))) + .5);
+    g.fillRect(cx - w, cy + y, 2 * w + 1, 1);
+  }
+}
+function tri(p, c, g = ctx) {
+  g.fillStyle = c;
+  const ys = p.map(q => q[1]);
+  const y0 = Math.floor(Math.min(...ys)), y1 = Math.ceil(Math.max(...ys));
+  for (let y = y0; y < y1; y++) {
+    const yy = y + .5, xs = [];
+    for (let i = 0; i < 3; i++) {
+      const a = p[i], b = p[(i + 1) % 3];
+      if ((yy >= a[1] && yy < b[1]) || (yy >= b[1] && yy < a[1])) xs.push(a[0] + (yy - a[1]) * (b[0] - a[0]) / (b[1] - a[1]));
+    }
+    if (xs.length >= 2) { const l = Math.round(Math.min(...xs)), r = Math.round(Math.max(...xs)); if (r > l) g.fillRect(l, y, r - l, 1); }
+  }
+}
+const OFF = [[-1,0],[1,0],[0,-1],[0,1]];
+const HEART7 = ['.xx.xx.','xxxxxxx','xxxxxxx','.xxxxx.','..xxx..','...x...'];
+const HEART5 = ['xx.xx','xxxxx','xxxxx','.xxx.','..x..'];
+const HEART3 = ['x.x','xxx','.x.'];
+const ANGER  = ['.x.x.','xx.xx','.....','xx.xx','.x.x.'];
+function drawPat(p, x, y, s, c, g = ctx) {
+  g.fillStyle = c; x = Math.round(x); y = Math.round(y);
+  for (let j = 0; j < p.length; j++) for (let i = 0; i < p[j].length; i++) if (p[j][i] === 'x') g.fillRect(x + i * s, y + j * s, s, s);
+}
+function drawPatO(p, x, y, s, c, o, g = ctx) { for (const [a, b] of OFF) drawPat(p, x + a, y + b, s, o, g); drawPat(p, x, y, s, c, g); }
+
+/* ---------- static room ---------- */
+const bg = document.createElement('canvas'); bg.width = W; bg.height = H;
+(() => {
+  const b = bg.getContext('2d');
+  const BANDS = ['#cdbdf2','#d7c1f1','#e1c5ef','#eac8ec','#f2cbe9','#f8cfe6'];
+  for (let i = 0; i < BANDS.length; i++) {
+    const y0 = Math.round(i * WALL / BANDS.length), y1 = Math.round((i + 1) * WALL / BANDS.length);
+    b.fillStyle = BANDS[i]; b.fillRect(0, y0, W, y1 - y0);
+    if (i > 0) { b.fillStyle = BANDS[i - 1]; for (let x = y0 % 2; x < W; x += 2) b.fillRect(x, y0, 1, 1); }
+  }
+  for (const [x, y] of [[14,32],[146,26],[28,58],[134,54],[60,24],[104,30]]) {
+    b.fillStyle = '#fff7fd'; b.fillRect(x, y - 1, 1, 3); b.fillRect(x - 1, y, 3, 1);
+  }
+  const gy = x => 4 + Math.round(5 * Math.sin(Math.PI * ((x % 80) / 80)));
+  b.fillStyle = '#a983d6';
+  for (let x = 0; x < W; x++) b.fillRect(x, gy(x), 1, 1);
+  for (let x = 8; x < W; x += 16) drawPatO(HEART5, x - 2, gy(x) + 1, 1, ((x / 16) | 0) % 2 ? '#ff8fc0' : '#b99af0', '#7f5aa8', b);
+  b.fillStyle = '#e58fb8'; b.fillRect(0, WALL, W, 2);
+  for (let y = WALL + 2; y < H; y += 4) for (let x = 0; x < W; x += 8) {
+    b.fillStyle = ((x / 8 + (y - WALL - 2) / 4) % 2) ? '#f6b8d3' : '#f9c8dd'; b.fillRect(x, y, 8, 4);
+  }
+  ell(MID, GROUND + 2, 66, 7, '#7f5aa8', b);
+  ell(MID, GROUND + 1, 64, 6, '#b892e6', b);
+  ell(MID, GROUND - 1, 58, 3, '#caa8f0', b);
+  for (const s of [-1, 1]) { const x = MID + s * 66; b.fillStyle = '#ff8fc0'; b.fillRect(x - 1, GROUND + 1, 3, 2); b.fillRect(x, GROUND + 3, 1, 3); }
+})();
+const amb = [];
+for (let i = 0; i < 10; i++) amb.push({ x: rand(0, W), y: rand(12, WALL - 6), v: rand(2, 5), p: rand(0, 6), c: pick(['#fbe6f4','#efe2fd','#ffdcee']) });
+
+/* ---------- cats ---------- */
+const LINES = {
+  dark: {
+    l0: ['hmph.', 'mrr?', '...boop?'],
+    l1: ["i-it's not like i liked it", '...again.', 'mrrp'],
+    l2: ['purrrr (unwillingly)', 'purrrrr', "don't stop"],
+    l3: ['ok fine. i love it.', '♥ ♥ ♥', '{o}, look at me'],
+    dizzy: ['@_@', 'the room is spinning'],
+    grumpy: ['HISS', 'enough.', '>:('],
+    jealous: ['hey. HEY.', 'what about me??', '{o} gets ALL the boops?'],
+    finally: ['...finally.', 'took you long enough', 'hmph. ok.']
+  },
+  fluff: {
+    l0: ['mew!', 'boop!', 'hehe'],
+    l1: ['nya~', 'again again!', 'eep ♥'],
+    l2: ['purrrrrr', 'so cozy', 'purr purr'],
+    l3: ["{o}, i'm so loved!!", '♥ ♥ ♥', 'best day ever'],
+    dizzy: ['@_@', 'wheee... ugh'],
+    grumpy: ['hmph!!', 'too many boops!', '>:c']
+  }
+};
+function mkCat(o) {
+  return Object.assign({
+    x: o.home, goal: null, boops: 0, heat: 0, mood: 'idle', moodT: 0, streak: 0, lastLvl: -1,
+    lastBoopT: -99, lastSayT: -99, lastPurr: -99, squash: 0, lean: 0, leanTarget: 0, hop: 0, tween: false,
+    blush: 0, blinkT: rand(1, 3), blink: 0, tailPh: rand(0, 6), tailSpeed: 2, tailSide: 1, phase: rand(0, 6),
+    look: 0, lookT: 0, hx: o.home, hy: 57, bubble: null, patHints: 0
+  }, o);
+}
+const dark = mkCat({ name: 'dark', home: 52, fluffy: false, pal: {
+  body:'#2e2440', shade:'#1f182d', outline:'#140d1f', belly:'#3d3255', ear:'#ff8fb5', eye:'#ffd84a',
+  pupil:'#140d1f', feat:'#c9b5ec', nose:'#ff7aa8', blush:'#ff6f9f', hi:'#ffffff' } });
+const fluff = mkCat({ name: 'fluff', home: 108, fluffy: true, pal: {
+  body:'#fbf8ff', shade:'#e2d8f3', outline:'#9a84c4', belly:'#ffffff', ear:'#ffb3cc', eye:'#6fc2ff',
+  pupil:'#2b2140', feat:'#5d4a80', nose:'#ff86ab', blush:'#ff9ec0', hi:'#ffffff' } });
+const cats = [dark, fluff];
+const other = c => c === dark ? fluff : dark;
+const sorted = () => cats.slice().sort((a, b) => a.x - b.x);
+function setMood(c, m, t) { c.mood = m; c.moodT = t; }
+
+function bodyShape(c, col, ox, oy, bx, gy) {
+  ell(bx + ox, gy - 10 + oy, 11, 10, col);
+  ell(bx - 5 + ox, gy - 1 + oy, 3, 2, col);
+  ell(bx + 5 + ox, gy - 1 + oy, 3, 2, col);
+}
+function headShape(c, col, ox, oy, hx, hy, sq, e) {
+  const x = hx + ox, y = hy + oy;
+  ell(x, y, 13 + sq, 10 - sq, col);
+  tri([[x - 12, y - 3], [x - 10 - 5 * e, y - 15 + 5 * e], [x - 3, y - 8]], col);
+  tri([[x + 13, y - 3], [x + 11 + 5 * e, y - 15 + 5 * e], [x + 4, y - 8]], col);
+  if (c.fluffy) {
+    tri([[x - 12, y + 1], [x - 16 - sq, y + 4], [x - 11, y + 6]], col);
+    tri([[x + 13, y + 1], [x + 17 + sq, y + 4], [x + 12, y + 6]], col);
+    tri([[x - 3, y - 9], [x + .5, y - 14], [x + 4, y - 9]], col);
+  }
+}
+function tail(c, bx, gy) {
+  const s = c.tailSide, P = c.pal, r = c.fluffy ? 3 : 2, pts = [];
+  for (let i = 0; i < 12; i++) {
+    const k = i / 11;
+    pts.push([bx + .5 + s * (8 + k * 6 + Math.sin(c.tailPh + k * 2.4) * k * 4), gy - 3 - k * 15]);
+  }
+  for (const [x, y] of pts) rect(x - r / 2 - 1, y - r / 2 - 1, r + 2, r + 2, P.outline);
+  for (const [x, y] of pts) rect(x - r / 2, y - r / 2, r, r, P.body);
+}
+function eye(c, type, ex, ey, mir) {
+  const P = c.pal, F = P.feat;
+  const p = (dx, dy, col) => px(ex + dx * mir, ey + dy, col);
+  switch (type) {
+    case 'open': {
+      const lk = c.look;
+      rect(ex - 1, ey - 2, 3, 4, P.eye); rect(ex + lk, ey - 1, 1, 3, P.pupil);
+      px(lk === -1 ? ex + 1 : ex - 1, ey - 2, P.hi); break;
+    }
+    case 'blink': rect(ex - 1, ey, 3, 1, F); break;
+    case 'happy': p(-2,1,F); p(-1,0,F); p(0,-1,F); p(1,0,F); p(2,1,F); break;
+    case 'closed': p(-2,0,F); p(-1,1,F); p(0,1,F); p(1,1,F); p(2,0,F); break;
+    case 'heart': drawPat(HEART5, ex - 2, ey - 2, 1, '#ff4f8f'); break;
+    case 'dizzy':
+      if (Math.floor(T * 8) % 2) { p(-1,-1,F); p(1,-1,F); p(0,0,F); p(-1,1,F); p(1,1,F); }
+      else { p(0,-1,F); p(-1,0,F); p(0,0,F); p(1,0,F); p(0,1,F); }
+      break;
+    case 'angry':
+      rect(ex - 1, ey, 3, 2, P.eye); px(ex, ey, P.pupil); px(ex, ey + 1, P.pupil);
+      p(-2,-3,F); p(-1,-2,F); p(0,-2,F); p(1,-1,F); break;
+    case 'side': {
+      const lk = c.look || 1;
+      rect(ex - 1, ey, 3, 2, P.eye); rect(ex - 1, ey - 1, 3, 1, F);
+      px(ex + lk, ey, P.pupil); px(ex + lk, ey + 1, P.pupil); break;
+    }
+    case 'wide': rect(ex - 1, ey - 2, 3, 4, P.eye); px(ex, ey, P.pupil); break;
+  }
+}
+const FACE = {
+  idle: ['open','w'], happy: ['happy','smile'], blush: ['happy','smile'], purr: ['closed','w'],
+  cuddle: ['closed','w'], love: ['heart','smile'], kiss: ['closed','kiss'], dizzy: ['dizzy','wavy'],
+  grumpy: ['angry','frown'], jealous: ['side','flat'], surprised: ['wide','o']
+};
+function face(c, hx, hy) {
+  const P = c.pal, F = P.feat;
+  let [eyes, mouth] = FACE[c.mood] || FACE.idle;
+  if (eyes === 'open' && c.blink > 0) eyes = 'blink';
+  eye(c, eyes, hx - 5, hy, 1);
+  eye(c, eyes, hx + 5, hy, -1);
+  rect(hx - 1, hy + 3, 3, 1, P.nose); px(hx, hy + 4, P.nose);
+  switch (mouth) {
+    case 'w': px(hx-2,hy+5,F); px(hx-1,hy+6,F); px(hx,hy+5,F); px(hx+1,hy+6,F); px(hx+2,hy+5,F); break;
+    case 'smile': px(hx-2,hy+5,F); px(hx,hy+5,F); px(hx+2,hy+5,F); rect(hx-1,hy+6,3,1,F); px(hx,hy+7,P.nose); break;
+    case 'kiss': px(hx,hy+5,P.nose); rect(hx-1,hy+6,3,1,P.nose); px(hx,hy+7,P.nose); break;
+    case 'wavy': for (let i = -3; i <= 3; i++) px(hx + i, hy + (i % 2 ? 6 : 5), F); break;
+    case 'frown': px(hx-2,hy+7,F); rect(hx-1,hy+6,3,1,F); px(hx+2,hy+7,F); break;
+    case 'flat': rect(hx-1,hy+6,3,1,F); break;
+    case 'o': rect(hx-1,hy+6,3,2,F); break;
+  }
+  if (c.blush > .05) {
+    ctx.globalAlpha = Math.min(1, c.blush) * .85;
+    rect(hx - 11, hy + 3, 4, 2, P.blush); rect(hx + 8, hy + 3, 4, 2, P.blush);
+    ctx.globalAlpha = 1;
+  }
+}
+function effects(c, hx, hy) {
+  if (c.mood === 'dizzy') {
+    for (let k = 0; k < 3; k++) {
+      const a = T * 5 + k * 2.094, x = Math.round(hx + Math.cos(a) * 11), y = Math.round(hy - 15 + Math.sin(a) * 3);
+      px(x, y, '#fff27a'); px(x - 1, y, '#ffc83a'); px(x + 1, y, '#ffc83a'); px(x, y - 1, '#ffc83a'); px(x, y + 1, '#ffc83a');
+    }
+  }
+  if (c.mood === 'grumpy' || c.mood === 'jealous') {
+    if (c.mood === 'jealous' || Math.floor(T * 5) % 2 === 0) drawPat(ANGER, c.x < MID ? hx - 14 : hx + 10, hy - 16, 1, '#ff3d6e');
+  }
+}
+function drawCat(c) {
+  const P = c.pal;
+  const vib = (c.mood === 'purr' || c.mood === 'cuddle') && !reduce ? Math.floor(T * 26) % 2 : 0;
+  const gy = GROUND + Math.round(c.hop);
+  const bx = Math.round(c.x + c.lean * .25);
+  const bob = Math.round(Math.sin(T * 2.2 + c.phase) * .6);
+  const dz = c.mood === 'dizzy' && !reduce ? Math.round(Math.sin(T * 7) * 2) : 0;
+  const sq = Math.round(c.squash * 2);
+  const hx = Math.round(c.x + c.lean) + dz + vib, hy = gy - 27 + bob + sq;
+  c.hx = hx; c.hy = hy;
+  const ear = c.mood === 'grumpy' ? 1 : c.mood === 'dizzy' ? .5 : c.mood === 'jealous' ? .4 : 0;
+  tail(c, bx, gy);
+  for (const [ox, oy] of OFF) { bodyShape(c, P.outline, ox, oy, bx, gy); headShape(c, P.outline, ox, oy, hx, hy, sq, ear); }
+  bodyShape(c, P.body, 0, 0, bx, gy);
+  ell(bx, gy - 8, 6, 6, P.belly);
+  if (c.fluffy) {
+    tri([[bx - 6, gy - 13], [bx - 3, gy - 17], [bx, gy - 13]], P.belly);
+    tri([[bx + 1, gy - 13], [bx + 4, gy - 17], [bx + 7, gy - 13]], P.belly);
+  }
+  px(bx - 6, gy - 1, P.shade); px(bx - 4, gy - 1, P.shade); px(bx + 4, gy - 1, P.shade); px(bx + 6, gy - 1, P.shade);
+  headShape(c, P.shade, 0, 1, hx, hy, sq, ear);
+  headShape(c, P.body, 0, 0, hx, hy, sq, ear);
+  tri([[hx - 10, hy - 5], [hx - 9.5 - 4 * ear, hy - 12 + 4 * ear], [hx - 5, hy - 8]], P.ear);
+  tri([[hx + 11, hy - 5], [hx + 10.5 + 4 * ear, hy - 12 + 4 * ear], [hx + 6, hy - 8]], P.ear);
+  face(c, hx, hy);
+  effects(c, hx, hy);
+}
+
+/* ---------- particles ---------- */
+const parts = [];
+let big = null;
+function hearts(x, y, n, spread = 30) {
+  for (let i = 0; i < n && parts.length < 260; i++) parts.push({
+    k: 'h', x: x + rand(-3, 3), y: y + rand(-2, 2), vx: rand(-spread, spread) * .5, vy: -rand(14, 30),
+    life: rand(.9, 1.5), c: pick(['#ff5c9a','#ff8fc0','#c08cff','#ff4f8f']), s: Math.random() < .5 ? HEART3 : HEART5
+  });
+}
+function sparks(x, y, n = 5) {
+  for (let i = 0; i < n && parts.length < 260; i++) {
+    const a = Math.PI * 2 * i / n + rand(-.3, .3), v = rand(30, 50);
+    parts.push({ k: 's', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: .3, c: '#fff6a8' });
+  }
+}
+
+/* ---------- speech ---------- */
+const bubbles = $('bubbles');
+function say(c, text, ms = 1400) {
+  if (c.bubble) c.bubble.remove();
+  const el = document.createElement('div');
+  el.className = 'bubble'; el.textContent = text.replace('{o}', names[other(c).name].toLowerCase());
+  el.style.setProperty('--life', ms + 'ms');
+  el.style.left = ((c.hx + .5) / W * 100) + '%';
+  el.style.top = ((c.hy - 16) / H * 100) + '%';
+  bubbles.appendChild(el); c.bubble = el; c.lastSayT = T;
+  setTimeout(() => { el.remove(); if (c.bubble === el) c.bubble = null; }, ms);
+}
+
+/* ---------- audio ---------- */
+let ac = null, master, mG, sG, noiseBuf, musicOn = true, sfxOn = true, step = 0, nextT = 0;
+const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+function initAudio() {
+  if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  try { ac = new AC(); } catch (e) { return; }
+  master = ac.createGain(); master.gain.value = .55; master.connect(ac.destination);
+  mG = ac.createGain(); mG.gain.value = musicOn ? .2 : 0; mG.connect(master);
+  sG = ac.createGain(); sG.gain.value = sfxOn ? .7 : 0; sG.connect(master);
+  noiseBuf = ac.createBuffer(1, Math.floor(ac.sampleRate * .5), ac.sampleRate);
+  const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  nextT = ac.currentTime + .1;
+  setInterval(tick, 30);
+}
+function osc(f, t, dur, type, vol, dest, f2) {
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+  o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + .03);
+}
+function noise(t, dur, vol, hp, dest) {
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  s.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = hp;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+  s.connect(f); f.connect(g); g.connect(dest); s.start(t); s.stop(t + dur + .02);
+}
+// C - Am - F - G, a sweet little loop
+const MEL = [76,79,81,79,76,0,72,74, 76,0,74,72,74,0,0,0, 76,79,81,84,81,79,76,79, 81,0,79,0,76,74,72,0];
+const BASS = [48,55,48,55, 45,52,45,52, 41,48,41,48, 43,50,43,50];
+const STEP = 60 / 150 / 2;
+function tick() {
+  const now = ac.currentTime;
+  if (nextT < now - .2) nextT = now + .05;
+  while (nextT < now + .15) {
+    if (musicOn) {
+      const m = MEL[step];
+      if (m) osc(mtof(m), nextT, STEP * .85, 'square', .13, mG);
+      if (step % 2 === 0) osc(mtof(BASS[step >> 1]), nextT, STEP * 1.7, 'triangle', .35, mG);
+      if (step % 4 === 2) noise(nextT, .035, .08, 7000, mG);
+    }
+    nextT += STEP; step = (step + 1) % 32;
+  }
+}
+const S = fn => (...a) => { if (ac) fn(ac.currentTime, ...a); };
+const sfx = {
+  boop: S((t, l) => osc(520 + l * 110, t, .1, 'square', .22, sG, 980 + l * 220)),
+  pat: S(t => osc(400, t, .08, 'triangle', .25, sG, 620)),
+  kiss: S(t => { osc(1100, t, .07, 'sine', .35, sG, 1700); osc(1400, t + .09, .1, 'sine', .35, sG, 2300); }),
+  dizzy: S(t => { osc(900, t, .55, 'triangle', .3, sG, 180); osc(950, t, .55, 'square', .05, sG, 200); }),
+  hiss: S(t => noise(t, .35, .35, 2500, sG)),
+  steal: S(t => osc(260, t, .2, 'square', .18, sG, 700)),
+  land: S(t => osc(180, t, .12, 'square', .2, sG, 70)),
+  cuddle: S(t => [72,76,79,84,79,84,88].forEach((m, i) => osc(mtof(m), t + i * .09, .14, 'square', .16, sG))),
+  purr: S(t => {
+    const o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(), env = ac.createGain();
+    const lfo = ac.createOscillator(), lg = ac.createGain();
+    o.type = 'sawtooth'; o.frequency.value = 55; f.type = 'lowpass'; f.frequency.value = 320;
+    g.gain.value = .25; lfo.frequency.value = 24; lg.gain.value = .25; lfo.connect(lg); lg.connect(g.gain);
+    env.gain.setValueAtTime(.0001, t); env.gain.exponentialRampToValueAtTime(.9, t + .1); env.gain.exponentialRampToValueAtTime(.001, t + 1.1);
+    o.connect(f); f.connect(g); g.connect(env); env.connect(sG);
+    o.start(t); lfo.start(t); o.stop(t + 1.2); lfo.stop(t + 1.2);
+  })
+};
+
+/* ---------- game state ---------- */
+let love = 0, total = 0, cuddles = 0, allTime = 0;
+let lastAny = -99, lastJealous = -99, lastKiss = -99, nextEvent = 9, shake = 0, ev = null;
+const pointer = { x: null, y: null, t: -99 };
+const KEY = 'infinite-boops-v1';
+const DEFAULT_NAMES = { dark: 'Pip', fluff: 'Mochi' };
+const names = { ...DEFAULT_NAMES };
+const cleanName = (s, fallback) => (String(s || '').replace(/\s+/g, ' ').trim().slice(0, 12)) || fallback;
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY) || '{}');
+    allTime = d.allTime | 0; cuddles = d.cuddles | 0;
+    if (d.music === false) musicOn = false;
+    if (d.sfx === false) sfxOn = false;
+    if (d.names) { names.dark = cleanName(d.names.dark, names.dark); names.fluff = cleanName(d.names.fluff, names.fluff); }
+  } catch (e) {}
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify({ allTime, cuddles, music: musicOn, sfx: sfxOn, names })); } catch (e) {} }
+function applyNames() {
+  for (const k of ['dark', 'fluff']) document.querySelectorAll('.name-' + k).forEach(el => { el.textContent = names[k].toUpperCase(); });
+  cv.setAttribute('aria-label', `${names.dark}, a little black cat, and ${names.fluff}, a fluffy white cat, sitting together on a cushion. Tap their noses to boop them.`);
+  document.title = `Infinite Boops: ${names.dark} ♥ ${names.fluff}`;
+}
+function addLove(n) { if (ev && ev.type === 'cuddle') return; love = Math.max(0, Math.min(100, love + n)); }
+
+function boop(c) {
+  initAudio();
+  c.squash = 1; c.boops++; total++; allTime++; lastAny = T; c.heat += 1.4; c.lastBoopT = T;
+  const ox = c.hx + .5, oy = c.hy + 4, L = LINES[c.name];
+  sparks(ox, oy, 5);
+  if (c.mood === 'cuddle') { hearts(ox, oy, 3); sfx.boop(3); save(); return; }
+  if (c.mood === 'grumpy') { c.moodT = Math.min(c.moodT + .8, 4); say(c, pick(L.grumpy), 900); sfx.hiss(); addLove(-2); shake = .2; save(); return; }
+  if (c.mood === 'dizzy') { setMood(c, 'grumpy', 3.2); say(c, pick(L.grumpy), 1100); sfx.hiss(); addLove(-3); shake = .25; save(); return; }
+  if (c.heat > 9) { setMood(c, 'dizzy', 2.4); say(c, pick(L.dizzy), 1300); sfx.dizzy(); c.streak = 0; save(); return; }
+  let spoke = false;
+  if (c.mood === 'jealous') { c.streak = Math.max(c.streak, 5); say(c, pick(L.finally), 1300); spoke = true; }
+  c.streak++;
+  const lvl = c.streak >= 9 ? 3 : c.streak >= 6 ? 2 : c.streak >= 3 ? 1 : 0;
+  setMood(c, ['happy','blush','purr','love'][lvl], [.9, 1.1, 1.6, 1.8][lvl]);
+  hearts(ox, oy - 2, lvl === 3 ? 6 : 1 + lvl, lvl === 3 ? 40 : 20);
+  addLove(lvl === 3 ? 3 : 2);
+  sfx.boop(lvl);
+  if (lvl === 2 && T - c.lastPurr > 1.4) { c.lastPurr = T; sfx.purr(); }
+  if (!spoke && (T - c.lastSayT > 1.1 || lvl !== c.lastLvl)) say(c, pick(L['l' + lvl]), 1200);
+  c.lastLvl = lvl;
+  const o = other(c);
+  if (!ev && T - o.lastBoopT < .35 && T - lastKiss > 1.5 && o.mood !== 'dizzy' && o.mood !== 'grumpy') startEvent('kiss');
+  if (c === fluff && !ev && fluff.boops - dark.boops >= 6 && T - lastJealous > 10 && dark.mood === 'idle') {
+    lastJealous = T; setMood(dark, 'jealous', 2.6); say(dark, pick(LINES.dark.jealous), 1700);
+  }
+  save();
+}
+function headTap(c) {
+  initAudio(); lastAny = T; c.squash = .5;
+  hearts(c.hx + .5, c.hy - 8, 1, 10); sfx.pat(); addLove(.5);
+  if (T - c.lastSayT > 1.5) say(c, c.patHints++ < 2 ? '(the nose! boop the nose!)' : pick(c === dark ? ['mrr.', 'pat accepted.'] : ['hehe pats', 'mew ♥']), 1300);
+}
+
+/* ---------- scripted moments ---------- */
+function startEvent(type) {
+  const [L, R] = sorted();
+  ev = { type, t: 0, L, R };
+  if (type === 'mutual') { ev.a = Math.random() < .5 ? dark : fluff; ev.b = other(ev.a); }
+  if (type === 'cuddle') {
+    love = 100; L.goal = MID - 14; R.goal = MID + 14; L.leanTarget = 3; R.leanTarget = -3;
+    setMood(L, 'cuddle', 99); setMood(R, 'cuddle', 99);
+    $('banner').hidden = false; sfx.cuddle(); cuddles++; save();
+    big = { x: MID, y: 22, t: 0, dur: 6.5 };
+    say(pick([L, R]), pick(['♥ cuddle time ♥', 'never letting go', 'my favorite cat']), 1800);
+  }
+}
+function endEvent() { ev = null; nextEvent = Math.max(nextEvent, T + rand(7, 12)); }
+function updateEvent(dt) {
+  if (!ev) return;
+  ev.t += dt; const t = ev.t;
+  if (ev.type === 'kiss') {
+    const { L, R } = ev;
+    L.leanTarget = t < 1.25 ? 13 : 0; R.leanTarget = t < 1.25 ? -13 : 0;
+    if (!ev.pop && t >= .28) {
+      ev.pop = true; lastKiss = T;
+      setMood(L, 'kiss', 1); setMood(R, 'kiss', 1);
+      const mx = (L.hx + R.hx) / 2 + .5;
+      hearts(mx, L.hy - 4, 8, 40); big = { x: mx, y: L.hy - 20, t: 0, dur: 1.3 };
+      say(pick([L, R]), pick(['mwah!', 'mwah ♥', '*smooch*']), 1300); sfx.kiss(); addLove(10);
+    }
+    if (t >= 1.7) endEvent();
+  } else if (ev.type === 'mutual') {
+    const { a, b } = ev, d = Math.sign(b.x - a.x);
+    a.leanTarget = t < .7 ? 13 * d : 0;
+    if (!ev.hit && t >= .35) {
+      ev.hit = true; b.squash = 1; setMood(b, 'blush', 1.4); setMood(a, 'happy', 1.2);
+      hearts(b.hx + .5, b.hy + 3, 3, 20); sparks(b.hx + .5, b.hy + 4, 4);
+      say(a, a === dark ? pick(['boop.', 'gotcha', '*boop*']) : pick(['boop!', 'hehe boop', 'got you!']), 1100);
+      sfx.boop(1); addLove(4);
+    }
+    if (!ev.r && t >= .95) { ev.r = true; say(b, b === dark ? pick(['...hey.', 'mrr ♥', 'eep']) : pick(['eep!', '♥ ♥', 'nyaa~']), 1100); }
+    if (t >= 1.6) endEvent();
+  } else if (ev.type === 'steal') {
+    const n = dark, b = fluff;
+    if (!ev.s0) { ev.s0 = true; ev.nh = n.home; ev.bh = b.home; setMood(n, 'jealous', .5); say(n, pick(['my spot now.', 'move over.', 'mine.']), 1200); }
+    if (t >= .5 && !ev.s2) {
+      const p = Math.min(1, (t - .5) / .6), e = p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+      n.tween = b.tween = true;
+      n.x = ev.nh + (ev.bh - ev.nh) * e; n.hop = -Math.sin(Math.PI * p) * 16;
+      b.x = ev.bh + (ev.nh - ev.bh) * e;
+      if (!ev.s1) { ev.s1 = true; setMood(b, 'surprised', 1.3); say(b, '?!', 900); sfx.steal(); }
+      if (p >= 1) { ev.s2 = true; n.tween = b.tween = false; n.hop = 0; n.home = ev.bh; b.home = ev.nh; setMood(n, 'happy', 1.2); sfx.land(); }
+    }
+    if (!ev.s3 && t >= 1.7) { ev.s3 = true; say(b, pick(['...fine ♥', 'ok but cuddle me', 'rude (cute)']), 1300); }
+    if (t >= 2.4) endEvent();
+  } else if (ev.type === 'cuddle') {
+    const { L, R } = ev;
+    if (!reduce && Math.random() < dt * 8) hearts(rand(40, 120), rand(34, 60), 1, 15);
+    const beat = Math.floor(t / 1.2); if (beat !== ev.pb) { ev.pb = beat; sfx.purr(); }
+    if (t >= 6.5) {
+      L.goal = R.goal = null; L.leanTarget = R.leanTarget = 0;
+      setMood(L, 'happy', 1); setMood(R, 'happy', 1);
+      $('banner').hidden = true; love = 35; endEvent();
+    }
+  }
+}
+
+/* ---------- loop ---------- */
+const BLUSH = { purr: 1, love: 1, kiss: 1, cuddle: 1, blush: .7, happy: .35 };
+const TAIL = { idle: 2, happy: 4, blush: 5, purr: 3, love: 7, kiss: 5, cuddle: 3, grumpy: 13, dizzy: 1, jealous: 10, surprised: 8 };
+function update(dt) {
+  T += dt;
+  for (const c of cats) {
+    c.heat = Math.max(0, c.heat - 2 * dt);
+    if (c.mood !== 'idle') {
+      c.moodT -= dt;
+      if (c.moodT <= 0) {
+        if (c.mood === 'grumpy' || c.mood === 'dizzy') { c.heat = Math.min(c.heat, 3); c.streak = 0; }
+        c.mood = 'idle';
+      }
+    }
+    if (T - c.lastBoopT > 4) c.streak = 0;
+    c.squash = Math.max(0, c.squash - dt * 6);
+    const bt = BLUSH[c.mood] || 0;
+    c.blush += bt > c.blush ? Math.min(bt - c.blush, dt * 4) : -Math.min(c.blush - bt, dt * .35);
+    c.blinkT -= dt; if (c.blinkT <= 0) { c.blink = .13; c.blinkT = rand(2, 5); }
+    c.blink = Math.max(0, c.blink - dt);
+    c.tailSpeed += ((TAIL[c.mood] || 2) - c.tailSpeed) * Math.min(1, dt * 3);
+    c.tailPh += dt * c.tailSpeed;
+    c.lean += (c.leanTarget - c.lean) * Math.min(1, dt * 12);
+    if (!c.tween) { const g = c.goal ?? c.home; c.x += (g - c.x) * Math.min(1, dt * 5); }
+    c.tailSide = c.x < MID ? -1 : 1;
+    if (c.mood === 'jealous') c.look = Math.sign(other(c).x - c.x);
+    else if (T - pointer.t < 2.5 && pointer.x != null) { const d = pointer.x - c.hx; c.look = Math.abs(d) < 5 ? 0 : Math.sign(d); }
+    else { c.lookT -= dt; if (c.lookT <= 0) { c.lookT = rand(1.5, 4); c.look = Math.random() < .5 ? Math.sign(other(c).x - c.x) : pick([-1, 0, 1]); } }
+  }
+  updateEvent(dt);
+  if (!ev && love >= 100) startEvent('cuddle');
+  if (!ev && T - lastAny > 3) love = Math.max(0, love - .6 * dt);
+  if (!ev && T > nextEvent && T - lastAny > 2.5 && cats.every(c => c.mood === 'idle')) {
+    const r = Math.random();
+    startEvent(r < .45 ? 'mutual' : r < .72 ? 'steal' : 'kiss');
+    nextEvent = T + rand(9, 16);
+  }
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i];
+    p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt;
+    if (p.k === 'h') { p.vx *= Math.pow(.2, dt); p.x += Math.sin(T * 5 + p.y * .2) * .15; }
+    else { p.vx *= .9; p.vy *= .9; }
+    if (p.life <= 0) parts.splice(i, 1);
+  }
+  for (const a of amb) { a.y -= a.v * dt * (reduce ? .3 : 1); if (a.y < -6) { a.y = WALL - 6; a.x = rand(0, W); } }
+  if (big) { big.t += dt; if (big.t > big.dur) big = null; }
+  shake = Math.max(0, shake - dt);
+}
+function render() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#f8cfe6'; ctx.fillRect(0, 0, W, H);
+  if (shake > 0 && !reduce) ctx.setTransform(1, 0, 0, 1, Math.round(rand(-1, 1)), Math.round(rand(-1, 1)));
+  ctx.drawImage(bg, 0, 0);
+  for (const a of amb) drawPat(HEART5, a.x + Math.sin(T + a.p) * 2, a.y, 1, a.c);
+  for (const c of (ev && ev.type === 'steal' ? [fluff, dark] : [dark, fluff])) drawCat(c);
+  for (const p of parts) {
+    if (p.life < .35 && Math.floor(T * 20) % 2) continue;
+    if (p.k === 'h') drawPat(p.s, p.x - (p.s[0].length >> 1), p.y, 1, p.c);
+    else px(Math.round(p.x), Math.round(p.y), p.c);
+  }
+  if (big && !(big.dur - big.t < .3 && Math.floor(T * 20) % 2)) {
+    const s = big.t < .08 ? 1 : big.t < .18 ? 3 : (Math.floor(big.t * 2.5) % 2 ? 2 : 3);
+    const x0 = Math.round(big.x - 3.5 * s), y0 = Math.round(big.y - 3 * s);
+    drawPatO(HEART7, x0, y0, s, '#ff5c9a', '#b8326b');
+    rect(x0 + s, y0 + s, s, s, '#ffd1e4');
+  }
+}
+
+/* ---------- HUD ---------- */
+const cellEls = [];
+(() => {
+  let o = '', f = '';
+  for (let j = 0; j < 6; j++) for (let i = 0; i < 7; i++) if (HEART7[j][i] === 'x') {
+    f += `M${i} ${j}h1v1h-1z`;
+    for (const [a, b] of OFF) o += `M${i + a} ${j + b}h1v1h-1z`;
+  }
+  const svg = `<svg viewBox="-1 -1 9 8" shape-rendering="crispEdges" aria-hidden="true"><path class="o" d="${o}"/><path class="f" d="${f}"/></svg>`;
+  for (let i = 0; i < 10; i++) { const d = document.createElement('div'); d.className = 'cell'; d.innerHTML = svg; $('cells').appendChild(d); cellEls.push(d); }
+})();
+let hudKey = '';
+function hud() {
+  const L = Math.floor(love), cud = !!(ev && ev.type === 'cuddle');
+  const k = [dark.boops, fluff.boops, total, L, cuddles, allTime, cud].join();
+  if (k === hudKey) return; hudKey = k;
+  $('nb').textContent = String(dark.boops).padStart(3, '0');
+  $('bb').textContent = String(fluff.boops).padStart(3, '0');
+  $('tb').textContent = String(total).padStart(4, '0');
+  cellEls.forEach((el, i) => el.classList.toggle('on', L >= i * 10 + 5));
+  $('lp').textContent = L + '%';
+  $('meter').setAttribute('aria-label', 'Love meter ' + L + '%');
+  $('meter').classList.toggle('full', cud);
+  $('cud').textContent = cuddles; $('all').textContent = allTime;
+}
+
+/* ---------- input ---------- */
+function toCanvas(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; }
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  const [x, y] = toCanvas(e);
+  pointer.x = x; pointer.y = y; pointer.t = T;
+  let best = null, bd = 1e9;
+  for (const c of cats) { const d = Math.hypot(x - (c.hx + .5), y - (c.hy + 3.5)); if (d < bd) { bd = d; best = c; } }
+  if (bd < 10) { boop(best); return; }
+  for (const c of cats) { const dx = (x - c.hx - .5) / 15, dy = (y - c.hy + 2) / 14; if (dx * dx + dy * dy < 1) { headTap(c); return; } }
+  for (const c of cats) { if (Math.abs(x - c.x) < 12 && y > c.hy + 8 && y < GROUND + 2) { headTap(c); return; } }
+  initAudio(); sparks(x, y, 4);
+});
+cv.addEventListener('pointermove', e => { const [x, y] = toCanvas(e); pointer.x = x; pointer.y = y; pointer.t = T; });
+const form = $('names');
+function openNames() { $('nm-dark').value = names.dark; $('nm-fluff').value = names.fluff; form.hidden = false; $('nm-dark').focus(); }
+$('rename').addEventListener('click', () => form.hidden ? openNames() : (form.hidden = true));
+$('nm-cancel').addEventListener('click', () => { form.hidden = true; });
+form.addEventListener('submit', e => {
+  e.preventDefault();
+  names.dark = cleanName($('nm-dark').value, DEFAULT_NAMES.dark);
+  names.fluff = cleanName($('nm-fluff').value, DEFAULT_NAMES.fluff);
+  applyNames(); save(); form.hidden = true;
+  say(fluff, `hi! i'm ${names.fluff.toLowerCase()}`, 1600);
+  setTimeout(() => say(dark, `...${names.dark.toLowerCase()}. hmph.`, 1600), 500);
+});
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'BUTTON' || e.target.tagName === 'INPUT' || e.repeat) return;
+  const [L, R] = sorted(), k = e.key.toLowerCase();
+  if (k === 'a' || k === 'arrowleft') boop(L);
+  else if (k === 'l' || k === 'arrowright') boop(R);
+  else if (k === ' ') { e.preventDefault(); boop(L); boop(R); }
+});
+function syncButtons() { $('mus').setAttribute('aria-pressed', musicOn); $('sfxb').setAttribute('aria-pressed', sfxOn); }
+$('mus').addEventListener('click', () => { musicOn = !musicOn; initAudio(); if (mG) mG.gain.value = musicOn ? .2 : 0; syncButtons(); save(); });
+$('sfxb').addEventListener('click', () => { sfxOn = !sfxOn; initAudio(); if (sG) sG.gain.value = sfxOn ? .7 : 0; syncButtons(); save(); });
+
+/* ---------- boot ---------- */
+let last = 0;
+function frame(now) {
+  const dt = last ? Math.min(.05, (now - last) / 1000) : 0; last = now;
+  update(dt); render(); hud();
+  requestAnimationFrame(frame);
+}
+function start(data) {
+  load();
+  if (data && typeof data.love === 'number') { love = data.love; total = data.total | 0; dark.boops = data.nb | 0; fluff.boops = data.bb | 0; }
+  syncButtons(); applyNames();
+  requestAnimationFrame(frame);
+  setTimeout(() => say(fluff, 'boop our noses!', 2200), 700);
+}
+window.claude?.hot?.snapshot?.(() => ({ love, total, nb: dark.boops, bb: fluff.boops }));
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+})();
+</script>
+</body>
+</html>
